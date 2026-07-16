@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>휠체어 스마트 버스 탑승 예약 3D 시뮬레이터</title>
+  <style>
+    :root{
+      --bg:#bfe3ff;
+      --panel:rgba(255,255,255,.94);
+      --panel2:rgba(245,251,255,.96);
+      --text:#153044;
+      --muted:#55728a;
+      --primary:#4a99d9;
+      --primary2:#2b79bd;
+      --accent:#55b57e;
+      --accent2:#2f8d5f;
+      --shadow:rgba(0,0,0,.22);
+    }
+    html,body{
+      margin:0;
+      width:100%;
+      height:100%;
+      overflow:hidden;
+      background: linear-gradient(to bottom, #9fd5ff 0%, #e6f6ff 52%, #d9e6ef 100%);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", sans-serif;
+      color:var(--text);
+    }
+    canvas{display:block}
+    #overlay{
+      position:fixed;
+      inset:0;
+      pointer-events:none;
+    }
+    #hud, #intro, #success{
+      position:absolute;
+      left:50%;
+      transform:translateX(-50%);
+      text-align:center;
+      border-radius:18px;
+      box-shadow:0 18px 36px var(--shadow);
+      backdrop-filter: blur(8px);
+    }
+    #hud{
+      top:16px;
+      padding:10px 16px;
+      background:rgba(255,255,255,.78);
+      font-weight:800;
+      color:#21425a;
+      border:1px solid rgba(53,94,123,.16);
+      font-size:16px;
+    }
+    #intro, #success{
+      display:none;
+      top:50%;
+      transform:translate(-50%, -50%);
+      min-width:min(82vw,760px);
+      padding:22px 28px;
+      background:rgba(255,255,255,.94);
+      border:2px solid rgba(74,153,217,.2);
+    }
+    #intro .title{
+      font-size:clamp(22px, 2vw, 34px);
+      font-weight:900;
+      margin-bottom:8px;
+    }
+    #intro .sub{
+      font-size:clamp(15px, 1.2vw, 20px);
+      font-weight:700;
+      color:var(--muted);
+      line-height:1.5;
+    }
+    #success{
+      border-color:rgba(85,181,126,.28);
+    }
+    #success .title{
+      font-size:clamp(28px, 2.8vw, 52px);
+      font-weight:1000;
+      color:#13724b;
+      margin-bottom:6px;
+    }
+    #success .sub{
+      font-size:clamp(16px, 1.2vw, 22px);
+      font-weight:800;
+      color:#346a51;
+    }
+    #phone{
+      position:absolute;
+      right:18px;
+      bottom:16px;
+      width:min(34vw, 380px);
+      height:min(60vh, 640px);
+      border-radius:34px;
+      background:linear-gradient(to bottom, #1b2630, #0f151b);
+      padding:12px;
+      box-shadow:0 24px 50px rgba(0,0,0,.32);
+      transition:transform .8s ease, opacity .8s ease;
+      pointer-events:auto;
+    }
+    #phone.hide{transform:translateY(120%);opacity:0;pointer-events:none}
+    .screen{
+      width:100%;
+      height:100%;
+      border-radius:24px;
+      overflow:hidden;
+      background:linear-gradient(to bottom, #f7feff, #e6f4ff);
+      display:flex;
+      flex-direction:column;
+    }
+    .top{
+      padding:14px 16px 10px;
+      background:linear-gradient(to bottom, #dff3ff, #c7e7ff);
+      border-bottom:1px solid rgba(24,52,75,.08);
+    }
+    .place{
+      font-size:clamp(18px, 1.6vw, 28px);
+      font-weight:1000;
+      color:#12334a;
+      letter-spacing:-.03em;
+    }
+    .place2{
+      margin-top:4px;
+      font-size:clamp(12px, 1vw, 16px);
+      color:#4f6f86;
+      font-weight:800;
+    }
+    .list{
+      flex:1;
+      padding:14px;
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+      overflow:auto;
+    }
+    .item{
+      border:none;
+      border-radius:18px;
+      background:linear-gradient(to right, #fff, #eef8ff);
+      color:#15384f;
+      padding:16px 16px;
+      text-align:left;
+      font-size:clamp(18px, 1.6vw, 26px);
+      font-weight:1000;
+      line-height:1.35;
+      border:2px solid rgba(80,131,170,.16);
+      box-shadow:0 8px 18px rgba(34,72,97,.1);
+      cursor:pointer;
+    }
+    .item small{
+      display:block;
+      margin-top:6px;
+      font-size:clamp(12px, 1vw, 15px);
+      font-weight:800;
+      color:#4c6c82;
+    }
+    .item.selected{
+      background:linear-gradient(to right, #dcf6e8, #effcf5);
+      border-color:rgba(67,168,117,.45);
+      outline:3px solid rgba(75,178,125,.15);
+    }
+    .action{
+      padding:14px;
+      border-top:1px solid rgba(24,52,75,.08);
+      background:linear-gradient(to bottom, rgba(248,253,255,0), rgba(231,244,255,.98));
+    }
+    .send{
+      width:100%;
+      border:none;
+      border-radius:22px;
+      padding:18px 16px;
+      font-size:clamp(18px, 1.7vw, 28px);
+      font-weight:1000;
+      color:#fff;
+      background:linear-gradient(to bottom, #77bceb, #2f7fbc);
+      box-shadow:0 12px 24px rgba(47,127,188,.28);
+      opacity:.5;
+      pointer-events:none;
+    }
+    .send.enabled{opacity:1;pointer-events:auto;cursor:pointer;}
+    #popup{
+      position:absolute;
+      left:50%;
+      top:10%;
+      transform:translateX(-50%);
+      display:none;
+      padding:14px 22px;
+      min-width:min(84vw,760px);
+      border-radius:16px;
+      background:rgba(255,255,255,.96);
+      border:2px solid rgba(74,153,217,.24);
+      box-shadow:0 16px 30px rgba(0,0,0,.16);
+      text-align:center;
+      font-size:clamp(16px, 1.4vw, 24px);
+      font-weight:900;
+      color:#13354b;
+    }
+    #popup.show{display:block}
+    #crosshair{
+      position:absolute;
+      left:50%;
+      top:50%;
+      width:16px;
+      height:16px;
+      transform:translate(-50%,-50%);
+      opacity:.7;
+    }
+    #crosshair:before,#crosshair:after{
+      content:"";
+      position:absolute;
+      background:#ffffff;
+      box-shadow:0 0 4px rgba(0,0,0,.4);
+    }
+    #crosshair:before{left:7px;top:0;width:2px;height:16px}
+    #crosshair:after{top:7px;left:0;width:16px;height:2px}
+    #start{
+      position:absolute;
+      inset:0;
+      display:grid;
+      place-items:center;
+      pointer-events:auto;
+      background:linear-gradient(to bottom, rgba(159,213,255,.22), rgba(230,246,255,.1));
+    }
+    #start button{
+      border:none;
+      border-radius:20px;
+      padding:18px 26px;
+      font-size:clamp(18px, 1.5vw, 26px);
+      font-weight:1000;
+      background:linear-gradient(to bottom, #58a8e0, #2d7dbd);
+      color:white;
+      box-shadow:0 18px 35px rgba(45,125,189,.3);
+      cursor:pointer;
+    }
+    .help{
+      position:absolute;
+      left:16px;
+      bottom:16px;
+      max-width:min(44vw, 640px);
+      background:rgba(255,255,255,.75);
+      border:1px solid rgba(53,94,123,.16);
+      border-radius:16px;
+      padding:12px 14px;
+      font-size:14px;
+      font-weight:800;
+      color:#24465d;
+    }
+  </style>
+</head>
+<body>
+  <div id="overlay">
+    <div id="hud">강남역 사거리 정류장 · WASD/방향키 이동 · 마우스로 시선 이동</div>
+    <div id="popup">예약 알림이 전송되었습니다</div>
+    <div id="intro">
+      <div class="title">이제 버스로 이동하여 탑승해 주세요.</div>
+      <div class="sub">경사판 위로 안전하게 올라가 주세요.</div>
+    </div>
+    <div id="success">
+      <div class="title">탑승 완료!</div>
+      <div class="sub">시뮬레이터가 종료되었습니다. 감사합니다.</div>
+    </div>
+    <div id="phone">
+      <div class="screen">
+        <div class="top">
+          <div class="place">강남역 사거리 정류장</div>
+          <div class="place2">도착 예정 버스를 선택해 주세요</div>
+        </div>
+        <div class="list" id="list">
+          <button class="item selected" data-bus="340">340번 버스<small>2분 후 도착 · 저상버스 · 휠체어 탑승 가능</small></button>
+          <button class="item" data-bus="472">472번 버스<small>6분 후 도착 · 일반버스</small></button>
+          <button class="item" data-bus="551">551번 버스<small>9분 후 도착 · 저상버스</small></button>
+        </div>
+        <div class="action">
+          <button class="send enabled" id="send">휠체어 탑승 예정 알림 전송</button>
+        </div>
+      </div>
+    </div>
+    <div id="crosshair"></div>
+    <div id="start"><button id="startBtn">시뮬레이션 시작</button></div>
+    <div class="help">마우스 클릭 후 시점을 돌릴 수 있습니다. ESC로 해제됩니다. 버스 정차 후 경사판 위로 천천히 이동하세요.</div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script>
+    let scene, camera, renderer, clock;
+    let bus, ramp, arrow, wheelchair, busDoors, busInteriorLight;
+    let moving = {forward:false,back:false,left:false,right:false};
+    let pointerLocked = false, yaw = 0, pitch = 0;
+    let state = 'ready';
+    let lockCooldown = false;
+
+    // 문 접기 애니메이션을 제어하기 위한 변수
+    let doorOpenProgress = 0; 
+    let leftDoorPivot1, leftDoorPivot2, rightDoorPivot1, rightDoorPivot2;
+
+    const phone = document.getElementById('phone');
+    const popup = document.getElementById('popup');
+    const intro = document.getElementById('intro');
+    const success = document.getElementById('success');
+    const start = document.getElementById('start');
+    const send = document.getElementById('send');
+    const items = [...document.querySelectorAll('.item')];
+    const startBtn = document.getElementById('startBtn');
+
+    const player = { x: 0.5, z: 6.5, speed: 1.4 };
+    const busState = { targetX: 0, moving: false, arrived: false };
+
+    init();
+    animate();
+
+    function init(){
+      scene = new THREE.Scene();
+      scene.fog = new THREE.Fog(0xcfeeff, 14, 95);
+      camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.1, 250);
+      camera.position.set(player.x, 1.28, player.z);
+
+      renderer = new THREE.WebGLRenderer({antialias:true});
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.setPixelRatio(devicePixelRatio);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      document.body.insertBefore(renderer.domElement, document.body.firstChild);
+
+      clock = new THREE.Clock();
+
+      scene.add(new THREE.HemisphereLight(0xeaf7ff, 0xa9b7c2, 1.35));
+      const sun = new THREE.DirectionalLight(0xffffff, 1.9);
+      sun.position.set(18, 26, 14);
+      scene.add(sun);
+
+      scene.add(makeBox(140,0.2,140,0x565f69,0,-0.1,0));
+      
+      const sidewalk = makeBox(140,0.25,20,0xc7cdd3,0,0.08,8);
+      scene.add(sidewalk);
+
+      addRoadDetails();
+      addDetailedBusStop();
+
+      for(let i=0;i<8;i++){
+        const car = makeCar(-40 + i*14, i%2===0? -8: -16, i%2===0? 1: -1);
+        car.rotation.y = Math.PI/2; 
+        scene.add(car);
+      }
+      for(let i=0;i<10;i++){
+        const p = makePerson((Math.random()*40-20), 4 + Math.random()*8, Math.random()*Math.PI);
+        scene.add(p);
+      }
+
+      wheelchair = makeWheelchair();
+      wheelchair.position.set(player.x, 0, player.z);
+      scene.add(wheelchair);
+
+      bus = makeBus();
+      bus.position.set(-80, 0, -4.8);
+      bus.rotation.y = 0; 
+      scene.add(bus);
+
+      ramp = bus.getObjectByName('ramp');
+      busInteriorLight = bus.getObjectByName('interiorLight');
+
+      // 훨씬 세련되고 날카롭고 뾰족하게 재설계한 화살표 촉
+      arrow = new THREE.Group();
+      const arrowMat = new THREE.MeshStandardMaterial({color:0xffcc00, emissive:0xaa8800, emissiveIntensity:0.8, roughness: 0.3});
+      
+      // 삼각뿔을 아주 길고 날카롭게 설정 (반지름 0.1, 높이 0.6)
+      const tipGeo = new THREE.ConeGeometry(0.08, 0.6, 4);
+      const tip = new THREE.Mesh(tipGeo, arrowMat);
+      tip.rotation.x = Math.PI; // 아래를 향하도록 회전
+      tip.position.y = 0.2;
+      
+      // 꼬리 부분도 머리 비율에 맞게 슬림하게 조율
+      const tailGeo = new THREE.BoxGeometry(0.04, 0.4, 0.04);
+      const tail = new THREE.Mesh(tailGeo, arrowMat);
+      tail.position.y = 0.6;
+      
+      arrow.add(tip, tail);
+      arrow.position.set(0.5, 0.02, -2.6);
+      arrow.visible = false;
+      scene.add(arrow);
+
+      const ambientGround = new THREE.Mesh(new THREE.PlaneGeometry(140,140), new THREE.MeshStandardMaterial({color:0xcdd7de, roughness:1}));
+      ambientGround.rotation.x = -Math.PI/2;
+      ambientGround.position.y = -0.001;
+      scene.add(ambientGround);
+
+      window.addEventListener('resize', onResize);
+      document.addEventListener('click', handlePointerLockRequest);
+      document.addEventListener('pointerlockchange', () => {
+        pointerLocked = document.pointerLockElement === renderer.domElement;
+        if(!pointerLocked && state !== 'end'){
+          lockCooldown = true;
+          setTimeout(()=>{ lockCooldown = false; }, 1000);
+        }
+      });
+      document.addEventListener('mousemove', onMouseMove);
+      document.addEventListener('keydown', e => setKey(e.code, true));
+      document.addEventListener('keyup', e => setKey(e.code, false));
+
+      items.forEach(btn => btn.addEventListener('click', ()=>{
+        items.forEach(b=>b.classList.toggle('selected', b===btn));
+        send.classList.add('enabled');
+      }));
+      send.addEventListener('click', startReservation);
+      startBtn.addEventListener('click', beginSimulation);
+    }
+
+    function beginSimulation(){
+      start.style.display = 'none';
+      safeRequestPointerLock();
+    }
+
+    function handlePointerLockRequest(){
+      if(start.style.display !== 'none' || state === 'end') return;
+      if(!pointerLocked) safeRequestPointerLock();
+    }
+
+    function safeRequestPointerLock(){
+      if(lockCooldown || state === 'end') return;
+      if(document.pointerLockElement === renderer.domElement) return;
+      setTimeout(() => {
+        if(!lockCooldown && document.pointerLockElement !== renderer.domElement){
+          renderer.domElement.requestPointerLock();
+        }
+      }, 250);
+    }
+
+    function setKey(code, down){
+      if(code==='KeyW' || code==='ArrowUp') moving.forward = down;
+      if(code==='KeyS' || code==='ArrowDown') moving.back = down;
+      if(code==='KeyA' || code==='ArrowLeft') moving.left = down;
+      if(code==='KeyD' || code==='ArrowRight') moving.right = down;
+    }
+
+    function onMouseMove(e){
+      if(!pointerLocked) return;
+      yaw -= e.movementX * 0.0022;
+      pitch -= e.movementY * 0.0018;
+      pitch = Math.max(-0.5, Math.min(0.45, pitch));
+    }
+
+    function startReservation(){
+      if(state !== 'ready') return;
+      state = 'sent';
+      popup.classList.add('show');
+      setTimeout(()=>popup.classList.remove('show'), 1800);
+      phone.classList.add('hide');
+      setTimeout(()=>{ 
+        busState.moving = true; 
+      }, 2000);
+    }
+
+    function makeBox(w,h,d,c,x=0,y=0,z=0){
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), new THREE.MeshStandardMaterial({color:c, roughness:1}));
+      m.position.set(x,y,z);
+      return m;
+    }
+
+    function addRoadDetails(){
+      const laneLineMat = new THREE.MeshStandardMaterial({color:0xf4f7f9, roughness:1});
+      for(let i=0;i<20;i++){
+        const line = new THREE.Mesh(new THREE.BoxGeometry(3.2,0.02,0.25), laneLineMat);
+        line.position.set(40 - i*9.5, 0.01, -1.8);
+        scene.add(line);
+      }
+    }
+
+    function addDetailedBusStop(){
+      const g = new THREE.Group();
+      const shelterBase = makeBox(8.5,0.08,2.8,0xaab4bd, 0.5, 0.42, 6.2);
+      g.add(shelterBase);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(8.8,0.18,3.2), new THREE.MeshStandardMaterial({color:0xe9f2f8, roughness:.65, metalness:.1}));
+      roof.position.set(0.5,3.8,6.2);
+      g.add(roof);
+      
+      const backPanel = makeBox(8.2,2.1,0.14,0xdfe7ed, 0.5, 1.15, 7.5);
+      g.add(backPanel);
+      
+      const benchSeat = makeBox(4.2,0.12,0.55,0xc7ced6, 0.5, 0.55, 6.8);
+      g.add(benchSeat);
+
+      const signPole = makeBox(0.12,4.2,0.12,0x8f9aa3, -3.2, 2.1, 4.2);
+      g.add(signPole);
+      const signBoard = makeBox(2.6,1.0,0.18,0xffffff, -3.2, 3.25, 4.2);
+      g.add(signBoard);
+      const routeNum = makeBox(0.72,0.72,0.07,0x4bb27d, -4.0, 3.25, 4.1);
+      g.add(routeNum);
+
+      scene.add(g);
+    }
+
+    function makeCar(x,z,dir){
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(2.6,1.05,4.2), new THREE.MeshStandardMaterial({color: dir>0 ? 0xffd89a : 0xb6e2ff, roughness:.7}));
+      body.position.y = 0.7;
+      g.add(body);
+      const top = new THREE.Mesh(new THREE.BoxGeometry(2.1,0.8,2.2), new THREE.MeshStandardMaterial({color:0xffffff, roughness:.7}));
+      top.position.set(0,1.25,0.1);
+      g.add(top);
+      g.position.set(x,0,z);
+      return g;
+    }
+
+    function makePerson(x,z,rot){
+      const g = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({color:0x6c8fa7, roughness:.9});
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.18,16,16), new THREE.MeshStandardMaterial({color:0xf0cfb1, roughness:.9}));
+      head.position.y = 1.6;
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.17,0.55,5,10), mat);
+      body.position.y = 1.05;
+      g.add(head,body);
+      g.position.set(x,0,z);
+      g.rotation.y = rot;
+      return g;
+    }
+
+    function makeWheelchair(){
+      const g = new THREE.Group();
+      const frameMat = new THREE.MeshStandardMaterial({color:0x41515b, roughness:.6});
+      const seatMat = new THREE.MeshStandardMaterial({color:0x5b86a8, roughness:.75});
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.42,0.1,0.38), seatMat);
+      seat.position.y = 0.62;
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.42,0.36,0.08), seatMat);
+      back.position.set(0,0.8,-0.16);
+      const wheel1 = new THREE.Mesh(new THREE.TorusGeometry(0.22,0.045,10,18), frameMat);
+      wheel1.rotation.y = Math.PI/2;
+      wheel1.position.set(-0.22,0.22,0.14);
+      const wheel2 = wheel1.clone();
+      wheel2.position.set(0.22,0.22,0.14);
+      const caster1 = new THREE.Mesh(new THREE.SphereGeometry(0.055,10,10), frameMat);
+      caster1.position.set(-0.18,0.08,-0.16);
+      const caster2 = caster1.clone();
+      caster2.position.x = 0.18;
+      g.add(seat,back,wheel1,wheel2,caster1,caster2);
+      g.rotation.y = Math.PI;
+      return g;
+    }
+
+    function makeBus(){
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(7.2,2.6,3), new THREE.MeshStandardMaterial({color:0xf9fcff, roughness:.65}));
+      body.position.y = 1.45;
+      g.add(body);
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(7.25,0.34,3.02), new THREE.MeshStandardMaterial({color:0x4d94cb, roughness:.6}));
+      stripe.position.y = 2.06;
+      g.add(stripe);
+      const windowMat = new THREE.MeshStandardMaterial({color:0xa9d8f7, transparent:true, opacity:.85, roughness:.25});
+      const window1 = new THREE.Mesh(new THREE.BoxGeometry(2.0,0.9,0.08), windowMat);
+      window1.position.set(-2.2,1.75,1.52);
+      const window2 = new THREE.Mesh(new THREE.BoxGeometry(1.0,0.9,0.08), windowMat);
+      window2.position.set(3.0,1.75,1.52);
+      const front = new THREE.Mesh(new THREE.BoxGeometry(0.22,1.5,2.75), new THREE.MeshStandardMaterial({color:0x2f5c80, roughness:.65}));
+      front.position.set(3.5,1.45,0);
+      g.add(window1,window2,front);
+
+      const wheelMat = new THREE.MeshStandardMaterial({color:0x22292f, roughness:.85});
+      const wl = new THREE.Mesh(new THREE.CylinderGeometry(0.46,0.46,0.32,18), wheelMat);
+      wl.rotation.z = Math.PI/2;
+      wl.position.set(-2.4,0.42,1.2);
+      const wr = wl.clone(); wr.position.x = 2.1;
+      g.add(wl,wr);
+
+      // 입체 폴딩 도어(접이식 문) 메커니즘 구성 및 경사판 규격 통합
+      const doorsGroup = new THREE.Group();
+      doorsGroup.name = 'doors';
+      
+      const doorMat = new THREE.MeshStandardMaterial({color:0xe1ecf7, metalness:0.2, roughness:0.4});
+      const doorGlassMat = new THREE.MeshStandardMaterial({color:0x223344, transparent:true, opacity:0.6, roughness:0.1});
+      
+      // 버스 문 전체 열림 폭: 1.6
+      const panelW = 0.4;
+      const panelH = 1.65;
+      const panelD = 0.04;
+
+      // 1) 좌측 폴딩 도어 세트
+      leftDoorPivot1 = new THREE.Group();
+      leftDoorPivot1.position.set(-0.8, 0, 0); // 문틀의 좌측 끝 기준점
+      
+      const lPanel1 = new THREE.Mesh(new THREE.BoxGeometry(panelW, panelH, panelD), doorMat);
+      lPanel1.position.set(panelW/2, panelH/2, 0);
+      const lGlass1 = new THREE.Mesh(new THREE.BoxGeometry(panelW*0.6, panelH*0.7, panelD+0.01), doorGlassMat);
+      lGlass1.position.set(panelW/2, panelH/2, 0);
+      leftDoorPivot1.add(lPanel1, lGlass1);
+
+      leftDoorPivot2 = new THREE.Group();
+      leftDoorPivot2.position.set(panelW, 0, 0); // 첫 번째 패널의 끝점 기준
+      const lPanel2 = new THREE.Mesh(new THREE.BoxGeometry(panelW, panelH, panelD), doorMat);
+      lPanel2.position.set(panelW/2, panelH/2, 0);
+      const lGlass2 = new THREE.Mesh(new THREE.BoxGeometry(panelW*0.6, panelH*0.7, panelD+0.01), doorGlassMat);
+      lGlass2.position.set(panelW/2, panelH/2, 0);
+      leftDoorPivot2.add(lPanel2, lGlass2);
+      leftDoorPivot1.add(leftDoorPivot2); // 피벗 체이닝으로 2중 접힘 구현
+
+      // 2) 우측 폴딩 도어 세트
+      rightDoorPivot1 = new THREE.Group();
+      rightDoorPivot1.position.set(0.8, 0, 0); // 문틀의 우측 끝 기준점
+      
+      const rPanel1 = new THREE.Mesh(new THREE.BoxGeometry(panelW, panelH, panelD), doorMat);
+      rPanel1.position.set(-panelW/2, panelH/2, 0);
+      const rGlass1 = new THREE.Mesh(new THREE.BoxGeometry(panelW*0.6, panelH*0.7, panelD+0.01), doorGlassMat);
+      rGlass1.position.set(-panelW/2, panelH/2, 0);
+      rightDoorPivot1.add(rPanel1, rGlass1);
+
+      rightDoorPivot2 = new THREE.Group();
+      rightDoorPivot2.position.set(-panelW, 0, 0);
+      const rPanel2 = new THREE.Mesh(new THREE.BoxGeometry(panelW, panelH, panelD), doorMat);
+      rPanel2.position.set(-panelW/2, panelH/2, 0);
+      const rGlass2 = new THREE.Mesh(new THREE.BoxGeometry(panelW*0.6, panelH*0.7, panelD+0.01), doorGlassMat);
+      rGlass2.position.set(-panelW/2, panelH/2, 0);
+      rightDoorPivot2.add(rPanel2, rGlass2);
+      rightDoorPivot1.add(rightDoorPivot2);
+
+      doorsGroup.add(leftDoorPivot1, rightDoorPivot1);
+      doorsGroup.position.set(0.5, 0.55, 1.53); // 탑승구 중앙 중심 위치 정렬
+      g.add(doorsGroup);
+
+      // [수정 완료] 내려오는 경사판의 가로 폭(X축)을 문 사이 총 넓이인 1.6과 정확하게 정렬 및 회전 방식 수정
+      const rampPivot = new THREE.Group();
+      rampPivot.name = 'ramp';
+      const rampMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(1.6, 0.04, 1.8), // 문 폭인 1.6을 가로로, 내려올 길이인 1.8을 세로(Z축)로 설정
+        new THREE.MeshStandardMaterial({
+          color:0xdfe4ea,
+          emissive:0xaaccff,
+          emissiveIntensity:0.2,
+          roughness:.5
+        })
+      );
+      // 피벗 기준점(Z=0)이 경사판 뒷부분 모서리에 맞춰져 자연스럽게 바깥으로 펼쳐지도록 배치
+      rampMesh.position.set(0,-0.02,0.9);
+      rampPivot.add(rampMesh);
+      
+      // 힌지 봉 역시 문 사이 폭(1.6)과 일치하도록 X축 정렬
+      const hinge = new THREE.Mesh(new THREE.BoxGeometry(1.6,0.06,0.06), new THREE.MeshStandardMaterial({color:0x718093, roughness:.8}));
+      hinge.position.set(0,0,0);
+      rampPivot.add(hinge);
+      
+      rampPivot.position.set(0.5,0.55,1.53);
+      g.add(rampPivot);
+
+      const light = new THREE.PointLight(0xfff3d8, 0, 10, 2);
+      light.position.set(0,2.2,0);
+      light.name = 'interiorLight';
+      g.add(light);
+
+      return g;
+    }
+
+    function animate(){
+      requestAnimationFrame(animate);
+      if(state === 'end') return; 
+      
+      const dt = Math.min(clock.getDelta(), 0.033);
+      update(dt);
+      renderer.render(scene, camera);
+    }
+
+    function update(dt){
+      const speed = player.speed * dt;
+      if(state !== 'end'){
+        const forward = (moving.forward?1:0) - (moving.back?1:0);
+        const strafe = (moving.left?1:0) - (moving.right?1:0);
+        const dirX = Math.sin(yaw);
+        const dirZ = Math.cos(yaw);
+        const rightX = Math.sin(yaw + Math.PI/2);
+        const rightZ = Math.cos(yaw + Math.PI/2);
+        player.x += (rightX * strafe + dirX * forward) * speed;
+        player.z += (rightZ * strafe + dirZ * forward) * speed;
+        player.x = THREE.MathUtils.clamp(player.x, -5.8, 5.8);
+        player.z = THREE.MathUtils.clamp(player.z, -3.2, 16);
+      }
+
+      if(busState.moving){
+        bus.position.x = THREE.MathUtils.lerp(bus.position.x, 0, 0.015);
+        if(Math.abs(bus.position.x) < 0.1){
+          bus.position.x = 0;
+          busState.moving = false;
+          busState.arrived = true;
+
+          // 문 열림 애니메이션 트리거 시간 조율
+          setTimeout(()=>{
+            ramp.visible = true;
+            ramp.rotation.x = -1.57; // 대기 및 시작 시 수직으로 접힌 상태로 변경
+            ramp.position.set(0.5,0.55,1.53);
+            ramp.userData.phase = 0;
+          }, 850);
+          setTimeout(()=>{
+            arrow.visible = true;
+            intro.style.display = 'block';
+            setTimeout(()=> intro.style.display = 'none', 3000);
+          }, 1800);
+        }
+      }
+
+      // [애니메이션] 버스 도어가 실제 폴딩(접이식) 방식으로 동작하도록 각도 연산 적용
+      if (busState.arrived) {
+        doorOpenProgress = THREE.MathUtils.lerp(doorOpenProgress, 1, 0.05);
+        
+        // 각 패널의 회전각 계산 (문이 열리면서 두 패널이 서로 반대로 안쪽으로 접힘)
+        const angleLeft1 = -Math.PI / 2 * doorOpenProgress; 
+        const angleLeft2 = Math.PI * doorOpenProgress;      
+
+        const angleRight1 = Math.PI / 2 * doorOpenProgress;
+        const angleRight2 = -Math.PI * doorOpenProgress;
+
+        leftDoorPivot1.rotation.y = angleLeft1;
+        leftDoorPivot2.rotation.y = angleLeft2;
+
+        rightDoorPivot1.rotation.y = angleRight1;
+        rightDoorPivot2.rotation.y = angleRight2;
+      }
+
+      // [수정 완료] 수직 수납 상태(-1.57rad)에서 부드럽게 돌아 지면에 정확히 안착(0.264rad)하는 회전 전개 모션
+      if(busState.arrived && ramp.visible){
+        if(!ramp.userData.phase) ramp.userData.phase = 0;
+        ramp.userData.phase = Math.min(1, ramp.userData.phase + dt*0.55);
+        const p = ramp.userData.phase;
+        
+        ramp.rotation.x = THREE.MathUtils.lerp(-1.57, 0.264, p);
+        ramp.position.y = 0.55; // 힌지 지지 높이는 버스 바닥에 고정
+      }
+
+      if(arrow.visible){
+        arrow.position.y = 0.08 + Math.sin(performance.now()*0.006)*0.05;
+      }
+
+      camera.position.set(player.x, 1.28, player.z);
+      const lookDir = new THREE.Vector3(
+        Math.sin(yaw) * Math.cos(pitch),
+        Math.sin(pitch),
+        Math.cos(yaw) * Math.cos(pitch)
+      );
+      camera.lookAt(camera.position.x + lookDir.x, camera.position.y + lookDir.y, camera.position.z + lookDir.z);
+
+      wheelchair.position.set(player.x, 0, player.z);
+      wheelchair.rotation.y = yaw + Math.PI;
+
+      if(state !== 'end' && busState.arrived && ramp.userData.phase > 0.9){
+        const dx = player.x - 0.5; 
+        const dz = player.z - (-3.2); 
+        const dist = Math.sqrt(dx*dx + dz*dz);
+        
+        if(dist < 1.8){
+          state = 'end'; 
+          moving.forward = moving.back = moving.left = moving.right = false;
+          document.exitPointerLock();
+          success.style.display = 'block';
+          document.getElementById('hud').style.display = 'none';
+          arrow.visible = false;
+        }
+      }
+
+      if(busState.arrived){
+        busInteriorLight.intensity = THREE.MathUtils.lerp(busInteriorLight.intensity, 2.1, 0.03);
+      }
+    }
+
+    // 창문 리사이즈 대응
+    function onResize(){
+      camera.aspect = innerWidth/innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    }
+  </script>
+</body>
+</html>
